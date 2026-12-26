@@ -31,11 +31,9 @@ $ico=[Drawing.Icon]::FromHandle($bmp.GetHicon())
 $stream=[IO.File]::Create((Join-Path $PSScriptRoot 'bin\RoundView.ico'))
 try{$ico.Save($stream)}finally{$stream.Dispose();$g.Dispose();$bmp.Dispose();$ico.Dispose()}
 $flags=@('/nologo','/target:winexe','/optimize+','/codepage:65001','/nowarn:0649','/win32icon:bin\RoundView.ico','/r:System.Drawing.dll','/r:System.Windows.Forms.dll','/r:System.Core.dll')
-& $csc @flags /out:bin\RoundViewLauncher.exe bin\Version.cs src\Memory.cs src\Launcher.cs
-if($LASTEXITCODE){throw 'Falhou a compilacao do gestor'}
-& $csc @flags /out:dist\RoundView.exe /resource:bin\RoundViewLauncher.exe,Launcher /r:System.Web.Extensions.dll /r:Microsoft.CSharp.dll "/r:$runtime" "/r:$meta" "/r:$refs\Facades\System.Runtime.dll" "/r:$refs\Facades\System.Runtime.InteropServices.WindowsRuntime.dll" "/r:$refs\Facades\System.Collections.dll" bin\Version.cs src\Memory.cs src\Catalog.cs src\Selection.cs src\Setup.cs src\RoundView.cs
+& $csc @flags /out:dist\RoundView.exe /r:System.Web.Extensions.dll /r:Microsoft.CSharp.dll "/r:$runtime" "/r:$meta" "/r:$refs\Facades\System.Runtime.dll" "/r:$refs\Facades\System.Runtime.InteropServices.WindowsRuntime.dll" "/r:$refs\Facades\System.Collections.dll" bin\Version.cs src\Memory.cs src\Catalog.cs src\Selection.cs src\Setup.cs src\RoundView.cs
 if($LASTEXITCODE){throw 'Falhou a compilacao do painel'}
-foreach($file in 'dist\RoundView.exe','bin\RoundViewLauncher.exe'){
+foreach($file in 'dist\RoundView.exe'){
  $full=(Resolve-Path $file).Path
  if([Diagnostics.FileVersionInfo]::GetVersionInfo($full).ProductVersion -ne $v){throw "Versao incorreta em $file"}
  $result=Start-Process -FilePath $full -ArgumentList '--test' -WindowStyle Hidden -Wait -PassThru
