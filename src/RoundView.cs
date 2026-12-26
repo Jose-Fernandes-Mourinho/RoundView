@@ -234,17 +234,19 @@ namespace RoundView {
         [STAThread] static int Main(string[] args){
             try{
                 if(args.Contains("--test")){
-                    AgentMemory.Test();
+                    AgentMemory.Test(); Selection.Test();
                     if(!MatchAgent.IsMatch("Current character: Default__Sarge_PC_C")||!MatchMap.IsMatch("Map Name: Ascent |"))throw new Exception("Leitura dos registos");
                     return 0;
                 }
+                if(args.Contains("--setup-test")){Setup.Test();return 0;}
                 SetProcessDPIAware();Application.EnableVisualStyles();
+                if(!Setup.Installed)return Setup.Install();
                 bool created;
                 using(var mutex=new Mutex(true,@"Local\RoundViewApp",out created)){
                     if(created)Application.Run(new Panel());
                 }
                 return 0;
-            }catch(Exception e){if(!args.Contains("--test"))MessageBox.Show(e.Message,"RoundView");else Console.Error.WriteLine(e);return 1;}
+            }catch(Exception e){if(!args.Contains("--test")&&!args.Contains("--setup-test"))MessageBox.Show(e.Message,"RoundView");else Console.Error.WriteLine(e);return 1;}
         }
     }
 }

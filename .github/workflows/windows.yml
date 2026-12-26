@@ -2,7 +2,7 @@ name: RoundView Windows
 on:
   push:
     branches: [main]
-    paths: ['src/**', 'Build.ps1', 'VERSION', 'Install.ps1', '.github/workflows/windows.yml']
+    paths: ['src/**', 'Build.ps1', 'VERSION', '.github/workflows/windows.yml']
   pull_request:
   workflow_dispatch:
 permissions:
@@ -47,5 +47,5 @@ jobs:
           $tags=gh release list -R $repo --limit 100 --json tagName --jq '.[].tagName'
           if ($LASTEXITCODE) {throw 'Erro ao verificar versoes'}
           if (@($tags) -contains "v$v") {exit 0}
-          gh release create "v$v" dist/RoundView.zip dist/SHA256SUMS.txt dist/RoundView.exe -R $repo --target $env:GITHUB_SHA --title "RoundView $v" --notes "Windows 10/11 · Atualizacao com preservacao da memoria local."
+          gh release create "v$v" dist/RoundView.zip dist/SHA256SUMS.txt dist/RoundView.exe -R $repo --target $env:GITHUB_SHA --title "RoundView $v" --notes "Windows 10/11 · Abre RoundView.exe para instalar. Atualizacoes, arranque automatico e reconhecimento local de desbloqueios."
           if ($LASTEXITCODE) {throw 'Erro ao publicar'}

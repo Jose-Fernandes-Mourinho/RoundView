@@ -1,11 +1,15 @@
-param([switch]$Install)
 $ErrorActionPreference='Stop'
 if($PSVersionTable.PSEdition -ne 'Desktop'){throw 'Usa Windows PowerShell 5.1'}
 Set-Location $PSScriptRoot
 $v=(Get-Content VERSION -Raw).Trim()
 if($v -notmatch '^\d{1,5}\.\d{1,5}\.\d{1,5}$'){throw 'Versao invalida'}
-$csc=Join-Path ([Runtime.InteropServices.RuntimeEnvironment]::GetRuntimeDirectory()) 'csc.exe'
-$psdll=[System.Management.Automation.PSObject].Assembly.Location
+$vs=& "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products '*' -requires Microsoft.Component.MSBuild -property installationPath
+$csc=Join-Path $vs 'MSBuild\Current\Bin\Roslyn\csc.exe'
+$refs="${env:ProgramFiles(x86)}\Reference Assemblies\Microsoft\Framework\.NETFramework\v4.8"
+$meta=(Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\UnionMetadata\*\Windows.winmd" | Sort-Object FullName -Descending | Select-Object -First 1).FullName
+if(!$meta){throw 'Windows SDK em falta'}
+$runtime="${env:ProgramFiles(x86)}\Reference Assemblies\Microsoft\Framework\.NETCore\v4.5\System.Runtime.WindowsRuntime.dll"
+if(!(Test-Path $runtime)){$runtime=(Get-ChildItem "$env:windir\Microsoft.NET\assembly\GAC_MSIL\System.Runtime.WindowsRuntime\*\System.Runtime.WindowsRuntime.dll" | Select-Object -First 1).FullName}
 New-Item -ItemType Directory -Force -Path bin,dist | Out-Null
 Set-Content bin\Version.cs ('[assembly:System.Reflection.AssemblyInformationalVersion("'+$v+'")]') -Encoding ASCII
 Add-Type -AssemblyName System.Drawing
@@ -26,10 +30,10 @@ $ico=[Drawing.Icon]::FromHandle($bmp.GetHicon())
 $stream=[IO.File]::Create((Join-Path $PSScriptRoot 'bin\RoundView.ico'))
 try{$ico.Save($stream)}finally{$stream.Dispose();$g.Dispose();$bmp.Dispose();$ico.Dispose()}
 $flags=@('/nologo','/target:winexe','/optimize+','/codepage:65001','/nowarn:0649','/win32icon:bin\RoundView.ico','/r:System.Drawing.dll','/r:System.Windows.Forms.dll','/r:System.Core.dll')
-& $csc @flags /out:dist\RoundView.exe /r:System.Web.Extensions.dll "/r:$psdll" bin\Version.cs src\Memory.cs src\Catalog.cs src\Selection.cs src\RoundView.cs
-if($LASTEXITCODE){throw 'Falhou a compilacao do painel'}
 & $csc @flags /out:bin\RoundViewLauncher.exe bin\Version.cs src\Memory.cs src\Launcher.cs
 if($LASTEXITCODE){throw 'Falhou a compilacao do gestor'}
+& $csc @flags /out:dist\RoundView.exe /resource:bin\RoundViewLauncher.exe,Launcher /r:System.Web.Extensions.dll /r:Microsoft.CSharp.dll "/r:$runtime" "/r:$meta" "/r:$refs\Facades\System.Runtime.dll" "/r:$refs\Facades\System.Runtime.InteropServices.WindowsRuntime.dll" "/r:$refs\Facades\System.Collections.dll" bin\Version.cs src\Memory.cs src\Catalog.cs src\Selection.cs src\Setup.cs src\RoundView.cs
+if($LASTEXITCODE){throw 'Falhou a compilacao do painel'}
 foreach($file in 'dist\RoundView.exe','bin\RoundViewLauncher.exe'){
  $full=(Resolve-Path $file).Path
  if([Diagnostics.FileVersionInfo]::GetVersionInfo($full).ProductVersion -ne $v){throw "Versao incorreta em $file"}
@@ -38,12 +42,11 @@ foreach($file in 'dist\RoundView.exe','bin\RoundViewLauncher.exe'){
  Write-Host "Testes OK $file"
 }
 Copy-Item VERSION dist\VERSION -Force
-Compress-Archive -LiteralPath 'dist\RoundView.exe','bin\RoundViewLauncher.exe','Install.ps1','VERSION','README.md' -DestinationPath dist\RoundView.zip -Force
+$result=Start-Process -FilePath (Resolve-Path dist\RoundView.exe).Path -ArgumentList '--setup-test' -WindowStyle Hidden -Wait -PassThru
+if($result.ExitCode -ne 0){throw 'Teste de instalacao falhou'}
+Write-Host 'Teste de instalacao e reinstalacao OK'
+Compress-Archive -LiteralPath 'dist\RoundView.exe','README.md' -DestinationPath dist\RoundView.zip -Force
 $hashes=foreach($name in 'RoundView.exe','RoundView.zip'){
  (Get-FileHash "dist\$name" -Algorithm SHA256).Hash+'  '+$name
 }
 Set-Content dist\SHA256SUMS.txt $hashes -Encoding ASCII
-$stage=New-Item -ItemType Directory -Path (Join-Path $env:TEMP ([guid]::NewGuid().ToString('N')))
-Expand-Archive dist\RoundView.zip -DestinationPath $stage.FullName
-& (Join-Path $stage.FullName 'Install.ps1') -TestOnly
-if($Install){ & (Join-Path $stage.FullName 'Install.ps1') }

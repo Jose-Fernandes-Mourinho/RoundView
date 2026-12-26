@@ -3,7 +3,9 @@ using System.IO;
 using System.Linq;
 using System.Drawing;
 using System.Drawing.Imaging;
-using System.Management.Automation;
+using Windows.Media.Ocr;
+using Windows.Graphics.Imaging;
+using System.Text;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
@@ -19,44 +21,13 @@ namespace RoundView {
         public bool Locked;
         public string Status="A aguardar selecao";
         readonly AgentMemory memory;
-        PowerShell ps;
+        OcrEngine engine;
         HashSet<Guid> previous=new HashSet<Guid>(), earlier=new HashSet<Guid>();
         Agent[] last=new Agent[5],slots=new Agent[5];
         DateTime seen;
         Arena candidate;
-        readonly string ocrCode=@"$ErrorActionPreference='Stop'
-Add-Type -AssemblyName System.Runtime.WindowsRuntime
-$null=[Windows.Media.Ocr.OcrEngine, Windows.Foundation, ContentType=WindowsRuntime]
-$null=[Windows.Media.Ocr.OcrResult, Windows.Foundation, ContentType=WindowsRuntime]
-$null=[Windows.Graphics.Imaging.BitmapDecoder, Windows.Graphics.Imaging, ContentType=WindowsRuntime]
-$null=[Windows.Graphics.Imaging.SoftwareBitmap, Windows.Graphics.Imaging, ContentType=WindowsRuntime]
-$engine=[Windows.Media.Ocr.OcrEngine]::TryCreateFromUserProfileLanguages()
-if(!$engine){throw 'OCR indisponivel'}
-$method=[System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object {
- $_.Name -eq 'AsTask' -and $_.IsGenericMethod -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq ('IAsyncOperation'+[char]96+'1')
-} | Select-Object -First 1
-function ReadAsync($op,$t){
- $task=$method.MakeGenericMethod($t).Invoke($null,@($op))
- return $task.GetAwaiter().GetResult()
-}
-function ReadFrame([byte[]]$bytes){
- $m=[IO.MemoryStream]::new($bytes)
- $s=$null
- $b=$null
- try{
-  $s=[IO.WindowsRuntimeStreamExtensions]::AsRandomAccessStream($m)
-  $d=ReadAsync ([Windows.Graphics.Imaging.BitmapDecoder]::CreateAsync($s)) ([Windows.Graphics.Imaging.BitmapDecoder])
-  $b=ReadAsync ($d.GetSoftwareBitmapAsync()) ([Windows.Graphics.Imaging.SoftwareBitmap])
-  $r=ReadAsync ($engine.RecognizeAsync($b)) ([Windows.Media.Ocr.OcrResult])
-  return $r.Text
- }finally{
-  if($b){$b.Dispose()}
-  if($s){$s.Dispose()}
-  $m.Dispose()
- }
-}";
         public Selection(AgentMemory memory){this.memory=memory;}
-        public void Dispose(){if(ps!=null)ps.Dispose();}
+        public void Dispose(){engine=null;}
         public void Reset(){
             Team=new Agent[0];Map=candidate=null;Locked=false;
             previous.Clear();earlier.Clear();slots=new Agent[5];last=new Agent[5];Status="A aguardar selecao";
@@ -70,14 +41,57 @@ function ReadFrame([byte[]]$bytes){
             try{using(Graphics g=Graphics.FromImage(b))g.CopyFromScreen(r.Location,Point.Empty,b.Size);return b;}
             catch{b.Dispose();throw;}
         }
-        string Text(Bitmap b) {
-            using(b)using(var scaled=new Bitmap(b,b.Width*3,b.Height*3))using(var ms=new MemoryStream()){
-                scaled.Save(ms,ImageFormat.Png);
-                ps.Commands.Clear();ps.Streams.Error.Clear();
-                var result=ps.AddCommand("ReadFrame").AddParameter("bytes",ms.ToArray()).Invoke();
-                if(ps.HadErrors)throw new Exception("Leitura OCR indisponivel");
-                return result.Count==0?"":Normal(result[0].ToString());
+        string Scan(Bitmap b,int scale) {
+            using(b)using(var scaled=new Bitmap(b,Math.Min(3800,b.Width*scale),Math.Min(3800,b.Height*scale)))
+            using(var ms=new MemoryStream()){
+                scaled.Save(ms,ImageFormat.Png);ms.Position=0;
+                using(var stream=ms.AsRandomAccessStream()){
+                    var decoder=BitmapDecoder.CreateAsync(stream).AsTask().GetAwaiter().GetResult();
+                    using(var bitmap=decoder.GetSoftwareBitmapAsync().AsTask().GetAwaiter().GetResult()){
+                        var result=engine.RecognizeAsync(bitmap).AsTask().GetAwaiter().GetResult();
+                        return String.Join("\n",result.Lines.Select(line=>line.Text));
+                    }
+                }
             }
+        }
+        string Text(Bitmap b){return Normal(Scan(b,3));}
+        static string Fold(string s){
+            return Regex.Replace(s.Normalize(NormalizationForm.FormD),@"\p{Mn}","").ToLowerInvariant();
+        }
+        static bool Receipt(string title){
+            string t=Normal(Fold(title));
+            return Regex.IsMatch(t,"(agentunlocked|agentrecruited|agentacquired|agentedesbloquead[oa]|agenterecrutad[oa]|agenteadquirid[oa]|agenteliberad[oa])")
+                && !Regex.IsMatch(t,"(notunlocked|naodesbloqueado|confirm|cancel|failed|falhou|error|erro|refund|reembolso)");
+        }
+        static Agent Purchased(IEnumerable<Agent> agents,string text){
+            if(!Receipt(text))return null;
+            var lines=Fold(text).Split('\n').Select(x=>Normal(x)).ToArray();
+            var matches=agents.Where(a=>lines.Any(l=>l==Normal(Fold(a.displayName))||
+                l=="agent"+Normal(Fold(a.displayName))||l=="agente"+Normal(Fold(a.displayName))||
+                l=="agentunlocked"+Normal(Fold(a.displayName))||l=="agentedesbloqueado"+Normal(Fold(a.displayName)))).ToArray();
+            return matches.Length==1?matches[0]:null;
+        }
+        DateTime notice;
+        void CheckReceipt(IntPtr h,Rectangle b,Catalog c){
+            if(notice>DateTime.UtcNow)return;
+            Status="A aguardar seleção ou desbloqueio";
+            string title=Scan(Region(h,b,.29,.055,.42,.245),1);
+            if(!Receipt(title))return;
+            string name=Scan(Region(h,b,.30,.62,.40,.265),1);
+            Agent a=Purchased(c.Agents,title+"\n"+name);
+            if(a==null)a=Purchased(c.Agents,title+"\n"+name+"\n"+Scan(Region(h,b,.345,.33,.31,.23),1));
+            if(a==null){Status="Desbloqueio sem nome confirmado";return;}
+            memory.Set(a.uuid,"VISION");
+            Status=a.displayName+(memory.Available(a.uuid)?"  /  Desbloqueio memorizado":"  /  Bloqueio manual mantido");
+            notice=DateTime.UtcNow.AddSeconds(12);
+        }
+        internal static void Test(){
+            Agent a=new Agent{displayName="KAY/O"},b=new Agent{displayName="Viper"};
+            var all=new[]{a,b};
+            if(Purchased(all,"AGENT UNLOCKED\nKAY/O")!=a||Purchased(all,"Agente desbloqueado\nVIPER")!=b||
+                Purchased(all,"UNLOCK AGENT\nVIPER")!=null||Purchased(all,"AGENT UNLOCKED\nKAY/O\nVIPER")!=null||
+                Purchased(all,"AGENT UNLOCKED\nUnknown")!=null||Purchased(all,"Compra falhou\nVIPER")!=null)
+                throw new Exception("Reconhecimento de compra");
         }
         internal static Color[] Sample(Bitmap b) {
             using(var small=new Bitmap(b,16,16))return Enumerable.Range(0,256).Select(i=>small.GetPixel(i%16,i/16)).ToArray();
@@ -105,14 +119,12 @@ function ReadFrame([byte[]]$bytes){
             using(var p=Process.GetProcessById((int)pid)){
                 if(!new[]{"VALORANT","VALORANT-Win64-Shipping"}.Contains(p.ProcessName,StringComparer.OrdinalIgnoreCase))return;
             }
-            if(ps==null){
-                ps=PowerShell.Create();ps.AddScript(ocrCode,false).Invoke();
-                if(ps.HadErrors){ps.Dispose();ps=null;throw new Exception("Verifica o OCR do Windows");}
-            }
+            if(engine==null)engine=OcrEngine.TryCreateFromUserProfileLanguages();
+            if(engine==null)throw new Exception("Verifica o OCR do Windows");
             var b=Screen.FromHandle(h).Bounds;
             string label=Text(Region(h,b,.05,.088,.18,.08));
             var map=c.Maps.FirstOrDefault(m=>label.Contains(Normal(m.displayName)));
-            if(map==null){candidate=null;return;}
+            if(map==null){candidate=null;CheckReceipt(h,b,c);return;}
             if(candidate!=map){candidate=map;return;}
             if(Map!=map){Reset();candidate=Map=map;}
             seen=DateTime.UtcNow;
