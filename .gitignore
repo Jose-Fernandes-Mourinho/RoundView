@@ -1,0 +1,17 @@
+bin/
+obj/
+dist/
+*.exe
+*.dll
+*.pdb
+*.log
+*.tmp
+*.bak
+*.user
+memory*
+Data/
+Cache/
+Agents/
+Maps/
+.env*
+secrets/
