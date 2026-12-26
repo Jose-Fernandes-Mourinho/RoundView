@@ -42,7 +42,15 @@ O painel aplica o máximo da habilidade base do agente reconhecido. Os botões d
 | Neon | Fast Lane | 1 corredor |
 | Phoenix | Blaze | 1 parede |
 
-As marcações usam o centro das zonas do mapa. Ajusta à boca da passagem para não dar espaço de saída. Os quadrados indicam a zona a cortar com parede. O círculo pontilhado assinala uma opção de cobertura da Spike durante o desarme. Confirma a posição real antes de usar. Uma linha pode voltar a ser relevante após a entrada, sobretudo para reativar um orbe já colocado.
+## Posição e orientação
+
+As miras usam pontos próprios por mapa, site e fase na imagem sem rotação, em milésimos da largura e da altura. Os nomes do catálogo servem de legenda. A vista por fase põe o lado defensor em baixo na defesa e retake, e o atacante em baixo no ataque e pós-plant. Em Fracture a referência atacante é a entrada sul. O botão de vista fixa um lado nos quatro mapas. Girar 90° roda a imagem, as miras e as legendas em conjunto, mantendo o texto horizontal. Não há leitura da direção da câmara.
+
+Seleciona A, B ou C para ampliar. A cruz branca marca o centro sugerido. O disco usa o raio máximo aproximado da habilidade e a escala do minimapa. Os quadrados são referências de passagem para paredes e jaulas. O plano de retake tenta cortar a linha do atacante que ficou recuado. O pós-plant atrasa o reforço antes da entrada. Não tapes a linha da tua equipa para a Spike. Em situações dependentes da posição real do plant ou do orbe já colocado, aparece uma indicação sem mira fixa.
+
+Para ajustar após um teste em personalizada, segura Shift e arrasta a cruz. Ctrl + clique na cruz repõe o ponto. Um sinal + identifica ajustes locais. As alterações ficam em Data/view-v1.txt, separadas por mapa, agente, site, fase e alvo. Não afetam a memória dos agentes.
+
+Os pontos são estimativas em planta. O desenho não mostra com precisão todas as alturas, portas, objetos e desníveis. Verifica a altura antes de confirmar Heaven ou Rafters. A imagem de Bind foi estimada a partir do [guia marcado](https://cdn.turbosmurfs.gg/wp/2026/08/bind-smokes-1024x640.png). As restantes referências foram traçadas nos minimapas da Valorant API. A cobertura não foi validada em partidas.
 
 ### Referências de jogo
 

@@ -37,7 +37,21 @@ namespace RoundView {
             FormBorderStyle=target.Primary?FormBorderStyle.Sizable:FormBorderStyle.None;
             Bounds=target.WorkingArea;
             KeyDown+=(s,e)=>{if(e.KeyCode==Keys.Escape)Close();if(e.KeyCode==Keys.F11){FormBorderStyle=FormBorderStyle==FormBorderStyle.None?FormBorderStyle.Sizable:FormBorderStyle.None;Bounds=target.Bounds;}};
+            ReadView();
+            MouseDown+=(s,e)=>{
+                if(e.Button!=MouseButtons.Left)return;
+                var hit=marks.OrderBy(p=>Distance(p.pos,e.Location)).FirstOrDefault();
+                if(hit==null||Distance(hit.pos,e.Location)>17)return;
+                if((ModifierKeys&Keys.Control)!=0){offsets.Remove(hit.key);SaveView();Invalidate();}
+                else if((ModifierKeys&Keys.Shift)!=0){drag=hit;Capture=true;}
+            };
+            MouseMove+=(s,e)=>{
+                if(drag==null)return;
+                var pt=drag.view.Unproject(e.Location);
+                if(pt.X>=0&&pt.Y>=0&&pt.X<=1000&&pt.Y<=1000&&drag.bounds.Contains(e.Location)){offsets[drag.key]=pt;Invalidate();}
+            };
             MouseUp+=(s,e)=>{
+                if(drag!=null){drag=null;Capture=false;SaveView();Invalidate();return;}
                 if(e.Button==MouseButtons.Right)Manage(e.Location);
                 if(e.Button==MouseButtons.Left)foreach(var hit in controls.ToArray())if(hit.Key.Contains(e.Location)){hit.Value();Invalidate();break;}
             };
@@ -161,6 +175,68 @@ namespace RoundView {
             }
         }
         string focus="";
+        int perspective,turn;
+        string config=Path.Combine(Root,"Data","view-v1.txt");
+        Dictionary<string,PointF> offsets=new Dictionary<string,PointF>();
+        class Mark { internal string key; internal PointF pos; internal Rectangle bounds; internal View view; }
+        List<Mark> marks=new List<Mark>();
+        Mark drag;
+        static double Distance(PointF a,PointF b){return Math.Sqrt(Math.Pow(a.X-b.X,2)+Math.Pow(a.Y-b.Y,2));}
+        void ReadView(){
+            try{
+                if(!File.Exists(config))return;
+                foreach(var line in File.ReadAllLines(config)){
+                    var a=line.Split('|');int x,y;
+                    if(a.Length!=3||!int.TryParse(a[1],out x)||!int.TryParse(a[2],out y)||x<0||y<0)continue;
+                    if(a[0]=="view"){perspective=x%3;turn=y%4;}
+                    else if(x<=100000&&y<=100000)offsets[a[0]]=new PointF(x/100f,y/100f);
+                }
+            }catch(IOException){}catch(UnauthorizedAccessException){}
+        }
+        void SaveView(){
+            try{
+                var lines=new List<string>{"view|"+perspective+"|"+turn};
+                foreach(var p in offsets)lines.Add(p.Key+"|"+Math.Round(p.Value.X*100)+"|"+Math.Round(p.Value.Y*100));
+                File.WriteAllLines(config+".tmp",lines);
+                if(File.Exists(config))File.Replace(config+".tmp",config,null);else File.Move(config+".tmp",config);
+            }catch(Exception ex){MessageBox.Show(ex.Message,"RoundView");}
+        }
+        class View {
+            internal float x,y,scale;
+            internal int rotation;
+            static internal PointF Rotate(PointF p,int q){
+                for(int j=0;j<q;j++)p=new PointF(1000-p.Y,p.X);
+                return p;
+            }
+            internal PointF Project(PointF p){
+                p=Rotate(p,rotation);return new PointF(x+scale*p.X,y+scale*p.Y);
+            }
+            internal PointF Unproject(PointF p){
+                return Rotate(new PointF((p.X-x)/scale,(p.Y-y)/scale),(4-rotation)%4);
+            }
+            internal static void Test(){
+                for(int q=0;q<4;q++){
+                    var v=new View{x=-160,y=94,scale=1.72f,rotation=q};
+                    var p=new PointF(473,207);
+                    if(Distance(v.Unproject(v.Project(p)),p)>.001)throw new Exception("Rotação");
+                }
+            }
+        }
+        int Rotation(int phase){
+            var spawn=arena.callouts.FirstOrDefault(p=>p.Name=="Attacker Side Spawn"&&p.location!=null);
+            int q=0;
+            if(spawn!=null){
+                float x=spawn.location.y*arena.xMultiplier+arena.xScalarToAdd-.5f;
+                float y=spawn.location.x*arena.yMultiplier+arena.yScalarToAdd-.5f;
+                q=Math.Abs(x)>Math.Abs(y)?(x>0?1:3):(y>0?0:2);
+            }
+            if(arena.displayName=="Summit")q=0;
+            if(perspective==2||(perspective==0&&(phase==0||phase==2)))q+=2;
+            return (q+turn)%4;
+        }
+        string PinKey(Tactics.Site site,int phase,Tactics.Kit kit,string name){
+            return site.map+"/"+site.letter+"/"+phase+"/"+kit.agent+"/"+name;
+        }
         int available=-1;
         Dictionary<Rectangle,Action> controls=new Dictionary<Rectangle,Action>();
         void Button(Graphics g,int x,int y,int width,string label,bool active,Action fire){
@@ -187,25 +263,56 @@ namespace RoundView {
             int size=Math.Min(r.Width-6,r.Height-42-footer);
             if(size<50){g.Restore(clip);return;}
             int left=r.X+(r.Width-size)/2,top=r.Y+39;
-            g.DrawImage(arena.image,left,top,size,size);
-            Func<Arena.Call,PointF> point=p=>new PointF(left+(p.location.y*arena.xMultiplier+arena.xScalarToAdd)*size,top+(p.location.x*arena.yMultiplier+arena.yScalarToAdd)*size);
+            var viewport=new Rectangle(left,top,size,size);
+            var saved=g.Save();g.SetClip(viewport);
+            var view=new View{x=left,y=top,scale=size/1000f,rotation=Rotation(index)};
+            var kit=Tactics.Get(player==null?null:player.displayName);
+            int budget=kit==null?0:available<0?kit.count:available;
+            var selected=arena.plan.FirstOrDefault(z=>z.letter==focus);
+            if(selected!=null){
+                var all=selected.pins.Values.Select(p=>View.Rotate(p,view.rotation)).ToList();
+                if(kit!=null)foreach(string zone in selected.pins.Keys){
+                    string adjusted=PinKey(selected,index,kit,zone);
+                    if(offsets.ContainsKey(adjusted))all.Add(View.Rotate(offsets[adjusted],view.rotation));
+                }
+                float minX=all.Min(p=>p.X),maxX=all.Max(p=>p.X),minY=all.Min(p=>p.Y),maxY=all.Max(p=>p.Y);
+                float span=Math.Min(1000,Math.Max(285,Math.Max(maxX-minX,maxY-minY)+135));
+                view.scale=size/span;
+                view.x-=view.scale*Math.Max(0,Math.Min(1000-span,(maxX+minX-span)/2));
+                view.y-=view.scale*Math.Max(0,Math.Min(1000-span,(maxY+minY-span)/2));
+            }
+            if(drag!=null&&drag.view!=null&&drag.key.Contains("/"+index+"/"))view=drag.view;
+            g.DrawImage(arena.image,new[]{view.Project(new PointF(0,0)),view.Project(new PointF(1000,0)),view.Project(new PointF(0,1000))});
+            Func<Arena.Call,PointF> point=p=>view.Project(new PointF((p.location.y*arena.xMultiplier+arena.xScalarToAdd)*1000,(p.location.x*arena.yMultiplier+arena.yScalarToAdd)*1000));
             List<RectangleF> used=new List<RectangleF>();
+            if(kit!=null)foreach(var st in arena.plan.Where(z=>focus==""||z.letter==focus)){
+                foreach(var zone in Tactics.Plan(st,kit,index,budget).zones){
+                    var key=PinKey(st,index,kit,zone);
+                    var pos=view.Project(offsets.ContainsKey(key)?offsets[key]:st.pins[zone]);
+                    used.Add(new RectangleF(pos.X-18,pos.Y-32,36,47));
+                }
+            }
             using(var f=new Font("Segoe UI",Math.Max(9,Math.Min(16,size/38f)),FontStyle.Bold,GraphicsUnit.Pixel)){
                 foreach(var q in arena.callouts.Where(p=>p.location!=null).OrderByDescending(p=>p.regionName=="Site")){
-                    var xy=point(q);var d=g.MeasureString(q.Name,f);
+                    var xy=point(q);
+                    if(q.regionName=="Site"){
+                        var label=arena.plan.FirstOrDefault(z=>z.letter==q.superRegionName);
+                        if(label!=null)xy=view.Project(label.pins["Plant"]);
+                    }
+                    var d=g.MeasureString(q.Name,f);
                     var box=new RectangleF(xy.X-d.Width/2,xy.Y-d.Height/2,d.Width,d.Height);
-                    if(used.Any(z=>z.IntersectsWith(box)))continue;
+                    if(!viewport.Contains(Rectangle.Ceiling(box))||used.Any(z=>z.IntersectsWith(box)))continue;
                     used.Add(box);Fill(g,Color.FromArgb(175,4,10,19),box.X,box.Y,box.Width,box.Height);
                     g.DrawString(q.Name,f,q.regionName=="Site"?Brushes.Gold:Brushes.White,box.Location);
                 }
             }
+            g.Restore(saved);
             int y=top+size+4;
-            var kit=Tactics.Get(player==null?null:player.displayName);
             if(kit==null||arena.plan.Length==0){
                 Line(g,player==null?"A identificar o agente":kit==null?"Sem perfil de smoke para este agente.":"Sem guia para este mapa.",r.X+12,y,r.Width-24,60,16,Muted);
                 g.Restore(clip);return;
             }
-            int budget=available<0?kit.count:available;
+
             int space=r.Bottom-y;
             int row=Math.Max(40,Math.Min(72,(space-48)/count));
             int hint=Math.Max(0,Math.Min(76,space-count*row-6));
@@ -218,23 +325,33 @@ namespace RoundView {
                 foreach(string name in play.zones){
                     n++;
                     string code=site.letter+n;
-                    var q=arena.callouts.FirstOrDefault(p=>p.location!=null&&p.Name==name);
-                    names.Add(code+"  "+(play.spike?"Spike real*":name)+(q==null?" ?":""));
-                    if(q==null)continue;
-                    var pos=point(q);float radius=Math.Max(12,Math.Min(20,size*.033f));
-                    using(var pen=new Pen(c,2)){
-                        if(play.spike)pen.DashStyle=System.Drawing.Drawing2D.DashStyle.Dot;
-                        Fill(g,Ink,pos.X-radius,pos.Y-radius,radius*2,radius*2);
-                        if(Tactics.Wall(kit))g.DrawRectangle(pen,pos.X-radius,pos.Y-radius,radius*2,radius*2);
-                        else g.DrawEllipse(pen,pos.X-radius,pos.Y-radius,radius*2,radius*2);
+                    string key=PinKey(site,index,kit,name);
+                    bool custom=offsets.ContainsKey(key);
+                    names.Add(code+" "+name+(custom?" +":""));
+                    var pos=view.Project(custom?offsets[key]:site.pins[name]);
+                    if(!viewport.Contains(Point.Round(pos)))continue;
+                    marks.Add(new Mark{key=key,pos=pos,bounds=viewport,view=view});
+                    float radius=Tactics.Radius(kit)*Math.Abs(arena.xMultiplier)*100000f*view.scale;
+                    var state=g.Save();g.SetClip(viewport);
+                    using(var pen=new Pen(c,1.8f))using(var tint=new SolidBrush(Color.FromArgb(56,c))){
+                        if(radius>0){
+                            g.FillEllipse(tint,pos.X-radius,pos.Y-radius,radius*2,radius*2);
+                            g.DrawEllipse(pen,pos.X-radius,pos.Y-radius,radius*2,radius*2);
+                        }else g.DrawRectangle(pen,pos.X-8,pos.Y-8,16,16);
+                        using(var contrast=new Pen(Ink,4)){
+                            g.DrawLine(contrast,pos.X-6,pos.Y,pos.X+6,pos.Y);g.DrawLine(contrast,pos.X,pos.Y-6,pos.X,pos.Y+6);
+                        }
+                        g.DrawLine(Pens.White,pos.X-6,pos.Y,pos.X+6,pos.Y);g.DrawLine(Pens.White,pos.X,pos.Y-6,pos.X,pos.Y+6);
                     }
-                    T(g,code,pos.X-10,pos.Y-9,14,c);
+                    float tx=Math.Max(left,Math.Min(left+size-26,pos.X-13)),ty=pos.Y-top<31?pos.Y+8:pos.Y-29;
+                    Fill(g,Ink,tx,ty,26,19);T(g,code,tx+2,ty,14,c);
+                    g.Restore(state);
                 }
                 int x=r.X+10;
                 Fill(g,Color.FromArgb(27,45,60),x,y,r.Width-20,row-3);
                 Fill(g,c,x,y,3,row-3);
                 T(g,site.letter,x+9,y+3,17,c);
-                string usage=play.zones.Length+"/"+budget;
+                string usage=(play.zones.Length==0&&budget>0?"—":play.zones.Length+"/"+budget);
                 T(g,usage,r.Right-48,y+4,14,c);
                 string words=String.Join("   ·   ",names);
                 if(play.note!="")words+=(words==""?"":"   /   ")+play.note;
@@ -246,7 +363,7 @@ namespace RoundView {
             g.Restore(clip);
         }
         protected override void OnPaint(PaintEventArgs e){
-            controls.Clear();base.OnPaint(e);var g=e.Graphics;g.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            marks.Clear();controls.Clear();base.OnPaint(e);var g=e.Graphics;g.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
             int w=ClientSize.Width,h=ClientSize.Height;
             Logo(g);T(g,"ROUNDVIEW",102,17,29,White);
             T(g,Application.ProductVersion+"    /    "+(catalog==null?"...":catalog.Agents.Count(a=>memory.Available(a.uuid))+" MEMORIZADOS"),104,50,12,Mint);
@@ -283,11 +400,13 @@ namespace RoundView {
                     for(int i=0;i<=kit.count;i++){
                         int value=i;Button(g,left,123,30,i.ToString(),available==i,()=>available=value);left+=35;
                     }
-                    if(w>left+235)T(g,"Cada site é uma alternativa",left+12,129,15,Mint);
+                    if(w>left+235)T(g,"Clica no site para ampliar",left+12,129,15,Mint);
                 }
+                Button(g,w-262,82,147,new[]{"Vista por fase","Vista ataque","Vista defesa"}[perspective],false,()=>{perspective=(perspective+1)%3;turn=0;SaveView();});
+                Button(g,w-107,82,95,"Girar 90°",false,()=>{turn=(turn+1)%4;SaveView();});
                 int cw=(w-27)/2,ch=(h-222)/2;
                 for(int i=0;i<4;i++)Board(g,i,new Rectangle(9+i%2*(cw+9),164+i/2*(ch+9),cw,ch));
-                Line(g,"Alternativas por site · Cargas manuais · Zonas aproximadas · * Ajusta à Spike real · ? Sem coordenada",14,h-54,w-28,24,14,Muted);
+                Line(g,"Mira = centro estimado   /   Shift + arrastar para afinar   /   Ctrl + clique para repor   /   + ajuste local",14,h-54,w-28,24,14,Muted);
             }else{
                 T(g,"AGENTES MEMORIZADOS",18,108,22,Coral);int x=18,y=156;
                 foreach(var a in catalog.Agents.Where(item=>memory.Available(item.uuid))){
@@ -299,7 +418,7 @@ namespace RoundView {
         [STAThread] static int Main(string[] args){
             try{
                 if(args.Contains("--test")){
-                    AgentMemory.Test(); Selection.Test(); Tactics.Test();
+                    AgentMemory.Test(); Selection.Test(); Tactics.Test(); View.Test();
                     if(!MatchAgent.IsMatch("Current character: Default__Sarge_PC_C")||!MatchMap.IsMatch("Map Name: Ascent |"))throw new Exception("Leitura dos registos");
                     return 0;
                 }
