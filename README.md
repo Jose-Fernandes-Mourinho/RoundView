@@ -2,7 +2,17 @@
 
 Painel de consulta para VALORANT em Windows 10 e 11, pensado para um segundo monitor vertical.
 
-## Primeira instalação
+## Primeira instalação pelo código
+
+Fecha o Valorant e o RoundView. Descarrega o [ZIP do projeto](https://github.com/Jose-Fernandes-Mourinho/RoundView/archive/refs/heads/main.zip), extrai e abre o Windows PowerShell na pasta onde está `Setup.ps1`. Depois de reveres os scripts, executa o comando abaixo. A opção RemoteSigned só se aplica a este processo. Se o Windows impedir a execução de ficheiros transferidos, verifica a origem e desbloqueia o ZIP nas Propriedades antes de extrair.
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\Setup.ps1
+```
+
+O instalador procura o GitHub CLI, pede a instalação pelo WinGet se necessário e abre a autenticação caso não tenhas sessão iniciada. Compila o código localmente, testa o pacote e instala a aplicação. Funciona mesmo antes da primeira publicação.
+
+## Instalação alternativa por versão publicada
 
 1. Fecha o jogo. Instala o [GitHub CLI](https://cli.github.com/) e inicia sessão com `gh auth login --hostname github.com --web --git-protocol https`. O computador precisa de acesso de leitura ao repositório privado.
 2. Descarrega [RoundView.zip](https://github.com/Jose-Fernandes-Mourinho/RoundView/releases/latest/download/RoundView.zip) e [SHA256SUMS.txt](https://github.com/Jose-Fernandes-Mourinho/RoundView/releases/latest/download/SHA256SUMS.txt). Verifica a soma de verificação com `Get-FileHash .\RoundView.zip` e extrai o ZIP.
