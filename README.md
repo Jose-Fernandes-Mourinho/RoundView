@@ -12,6 +12,16 @@ Para instalar ou mudar de versão, fecha o jogo e o painel. Usa o ficheiro Round
 
 O instalador não executa nem apaga o gestor antigo. Os ficheiros anteriores, incluindo os registos, podem permanecer no disco. O instalador não desinstala programas de terceiros.
 
+## Quando usar a smoke
+
+A linha colorida de cada site indica o sinal para agir. São sugestões de leitura da ronda. O programa não escuta o jogo, não deteta adversários e não controla a contagem decrescente.
+
+- **Barreira** significa lançar assim que a barreira cair, apenas na jogada combinada. Em Lotus A, com duas cargas ou mais e um plano para disputar Rubble, A1 fecha Root no início. Sem essa jogada, ignora A1. A2 fecha Main quando os atacantes avançam.
+- **Contacto** significa esperar por pressão real na entrada indicada. Se vierem só de um lado, cobre apenas esse lado. Prepara estrelas, jaulas ou o orbe antes de os ativares.
+- **Entrada** significa sincronizar a smoke com o avanço da equipa. A visão já deve estar cortada quando o primeiro aliado se expõe.
+- **Retake e desarme** distinguem a travessia em grupo da cobertura do toque na Spike.
+- **Rotação** significa guardar a carga até aparecer pressão pela rota marcada após o plant.
+
 ## Smokes e cobertura
 
 Cada linha A, B ou C é uma jogada alternativa. Usa Todos para consultar o mapa completo ou escolhe um site para filtrar os quatro painéis. A1 e A2 são as duas prioridades para A. O contador indica quantas cargas a jogada usa face ao limite selecionado. Limpa e Vigia assinalam ângulos para a equipa, sem gastar uma smoke.
@@ -35,6 +45,8 @@ O painel aplica o máximo da habilidade base do agente reconhecido. Os botões d
 As marcações usam o centro das zonas do mapa. Ajusta à boca da passagem para não dar espaço de saída. Os quadrados indicam a zona a cortar com parede. O círculo pontilhado assinala uma opção de cobertura da Spike durante o desarme. Confirma a posição real antes de usar. Uma linha pode voltar a ser relevante após a entrada, sobretudo para reativar um orbe já colocado.
 
 ### Referências de jogo
+
+- [Abertura em Lotus](https://www.oneesports.gg/valorant/best-smokes-on-valorant-map-lotus/) e [timing da equipa](https://upforge.gg/blog/valorant-smoke-timing-team-action)
 
 - [Tipos de cobertura e cargas](https://wiki.playvalorant.com/en-us/Smokes)
 - [Guias de ataque e defesa nos 13 mapas](https://turbosmurfs.gg/article/valorant-essential-tips-and-tricks-to-place-smokes)

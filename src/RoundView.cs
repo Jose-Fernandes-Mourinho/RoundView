@@ -181,9 +181,9 @@ namespace RoundView {
         void Board(Graphics g,int index,Rectangle r){
             var c=Colors[index];Fill(g,Color.FromArgb(15,29,44),r.X,r.Y,r.Width,r.Height);Fill(g,c,r.X,r.Y,r.Width-16,3);
             var clip=g.Save();g.SetClip(r);
-            T(g,new[]{"DEFENSE   /   CONTACT","ATTACK   /   EXECUTE","RETAKE   /   REGROUP","POST-PLANT   /   DELAY"}[index],r.X+12,r.Y+10,Math.Min(21,r.Width/16f),c);
+            T(g,new[]{"DEFENSE   /   SEGURAR","ATTACK   /   EXECUTE","RETAKE   /   REGROUP","POST-PLANT   /   DELAY"}[index],r.X+12,r.Y+10,Math.Min(21,r.Width/16f),c);
             int count=focus==""?Math.Max(1,arena.plan.Length):1;
-            int footer=Math.Min(95+count*54,Math.Max(92,r.Height/3));
+            int footer=Math.Min(80+count*67,Math.Max(56+count*44,r.Height*2/5));
             int size=Math.Min(r.Width-6,r.Height-42-footer);
             if(size<50){g.Restore(clip);return;}
             int left=r.X+(r.Width-size)/2,top=r.Y+39;
@@ -207,9 +207,9 @@ namespace RoundView {
             }
             int budget=available<0?kit.count:available;
             int space=r.Bottom-y;
-            int row=Math.Max(22,Math.Min(62,(space-36)/(count+1)));
-            int hint=Math.Min(76,space-count*row-6);
-            Line(g,budget==0?"Sem cargas indicadas. Repõe o limite no topo quando tiveres utilidade.":kit.hints[index],r.X+12,y,r.Width-24,hint,17,White);
+            int row=Math.Max(40,Math.Min(72,(space-48)/count));
+            int hint=Math.Max(0,Math.Min(76,space-count*row-6));
+            if(hint>=16)Line(g,budget==0?"Sem cargas indicadas. Repõe o limite no topo quando tiveres utilidade.":kit.hints[index],r.X+12,y,r.Width-24,hint,17,White);
             y+=hint+4;
             foreach(var site in arena.plan.Where(s=>focus==""||s.letter==focus)){
                 var play=Tactics.Plan(site,kit,index,budget);
@@ -238,7 +238,9 @@ namespace RoundView {
                 T(g,usage,r.Right-48,y+4,14,c);
                 string words=String.Join("   ·   ",names);
                 if(play.note!="")words+=(words==""?"":"   /   ")+play.note;
-                Line(g,words,x+32,y+2,r.Width-95,row-6,16,White);
+                int cueHeight=Math.Min(26,(row-4)/2);
+                Line(g,Tactics.Timing(site,kit,index,play),x+32,y+2,r.Width-95,cueHeight,16,c);
+                Line(g,words,x+32,y+cueHeight+1,r.Width-61,row-cueHeight-5,16,White);
                 y+=row;
             }
             g.Restore(clip);
