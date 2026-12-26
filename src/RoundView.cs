@@ -37,7 +37,10 @@ namespace RoundView {
             FormBorderStyle=target.Primary?FormBorderStyle.Sizable:FormBorderStyle.None;
             Bounds=target.WorkingArea;
             KeyDown+=(s,e)=>{if(e.KeyCode==Keys.Escape)Close();if(e.KeyCode==Keys.F11){FormBorderStyle=FormBorderStyle==FormBorderStyle.None?FormBorderStyle.Sizable:FormBorderStyle.None;Bounds=target.Bounds;}};
-            MouseUp+=(s,e)=>{if(e.Button==MouseButtons.Right)Manage(e.Location);};
+            MouseUp+=(s,e)=>{
+                if(e.Button==MouseButtons.Right)Manage(e.Location);
+                if(e.Button==MouseButtons.Left)foreach(var hit in controls.ToArray())if(hit.Key.Contains(e.Location)){hit.Value();Invalidate();break;}
+            };
             FormClosing+=(s,e)=>run=false;
             Shown+=(s,e)=>new Thread(Work){IsBackground=true}.Start();
         }
@@ -129,6 +132,7 @@ namespace RoundView {
                     var snap=c;var level=map;var unit=me;var pickMap=match?null:vision.Map;
                     var players=vision.Team;var selected=vision.Locked;
                     try{Invoke(new Action(()=>{
+                        if(arena!=level||player!=unit){focus="";available=-1;}
                         catalog=snap;arena=level;selection=pickMap;player=unit;team=players;locked=selected;status=info;Invalidate();
                     }));}catch(InvalidOperationException){break;}
                     Thread.Sleep(c==null?15000:1400);
@@ -156,11 +160,31 @@ namespace RoundView {
                 g.FillPolygon(red,new[]{new Point(52,38),new Point(63,38),new Point(66,43),new Point(80,13),new Point(93,13),new Point(67,63)});
             }
         }
+        string focus="";
+        int available=-1;
+        Dictionary<Rectangle,Action> controls=new Dictionary<Rectangle,Action>();
+        void Button(Graphics g,int x,int y,int width,string label,bool active,Action fire){
+            var box=new Rectangle(x,y,width,30);controls[box]=fire;
+            Fill(g,active?Mint:Color.FromArgb(30,48,66),x,y,width,30);
+            T(g,label,x+7,y+6,14,active?Ink:White);
+        }
+        static void Line(Graphics g,string value,int x,int y,int w,int h,float size,Color color){
+            using(var b=new SolidBrush(color))using(var format=new StringFormat{Trimming=StringTrimming.EllipsisWord,FormatFlags=StringFormatFlags.LineLimit}){
+                for(float n=size;n>=10;n--){
+                    using(var f=new Font("Segoe UI",n,FontStyle.Bold,GraphicsUnit.Pixel)){
+                        if(n>10&&g.MeasureString(value,f,w).Height>h)continue;
+                        g.DrawString(value,f,b,new RectangleF(x,y,w,h),format);break;
+                    }
+                }
+            }
+        }
         void Board(Graphics g,int index,Rectangle r){
             var c=Colors[index];Fill(g,Color.FromArgb(15,29,44),r.X,r.Y,r.Width,r.Height);Fill(g,c,r.X,r.Y,r.Width-16,3);
             var clip=g.Save();g.SetClip(r);
             T(g,new[]{"DEFENSE   /   CONTACT","ATTACK   /   EXECUTE","RETAKE   /   REGROUP","POST-PLANT   /   DELAY"}[index],r.X+12,r.Y+10,Math.Min(21,r.Width/16f),c);
-            int size=Math.Min(r.Width-6,r.Height-131);
+            int count=focus==""?Math.Max(1,arena.plan.Length):1;
+            int footer=Math.Min(95+count*54,Math.Max(92,r.Height/3));
+            int size=Math.Min(r.Width-6,r.Height-42-footer);
             if(size<50){g.Restore(clip);return;}
             int left=r.X+(r.Width-size)/2,top=r.Y+39;
             g.DrawImage(arena.image,left,top,size,size);
@@ -176,29 +200,51 @@ namespace RoundView {
                 }
             }
             int y=top+size+4;
-            if(arena.plan==null)T(g,"Sem guia para este mapa",left,y,14,Muted);
-            else {
-                int s=0,n=0;
-                foreach(var site in arena.plan[index%2].Split(';')){
-                    var names=new List<string>();
-                    foreach(var name in site.Split(',')){
-                        var q=arena.callouts.FirstOrDefault(p=>p.location!=null&&p.Name==name);
-                        if(q==null){names.Add(name+"*");continue;}
-                        var pos=point(q);float radius=Math.Max(11,size*.034f);
-                        using(var ink=new SolidBrush(Color.FromArgb(165,c)))using(var pen=new Pen(c,2)){
-                            g.FillEllipse(ink,pos.X-radius,pos.Y-radius,radius*2,radius*2);
-                            g.DrawEllipse(pen,pos.X-radius,pos.Y-radius,radius*2,radius*2);
-                        }
-                        n++;T(g,n.ToString(),pos.X-6,pos.Y-10,16,White);names.Add(n+". "+name);
+            var kit=Tactics.Get(player==null?null:player.displayName);
+            if(kit==null||arena.plan.Length==0){
+                Line(g,player==null?"A identificar o agente":kit==null?"Sem perfil de smoke para este agente.":"Sem guia para este mapa.",r.X+12,y,r.Width-24,60,16,Muted);
+                g.Restore(clip);return;
+            }
+            int budget=available<0?kit.count:available;
+            int space=r.Bottom-y;
+            int row=Math.Max(22,Math.Min(62,(space-36)/(count+1)));
+            int hint=Math.Min(76,space-count*row-6);
+            Line(g,budget==0?"Sem cargas indicadas. Repõe o limite no topo quando tiveres utilidade.":kit.hints[index],r.X+12,y,r.Width-24,hint,17,White);
+            y+=hint+4;
+            foreach(var site in arena.plan.Where(s=>focus==""||s.letter==focus)){
+                var play=Tactics.Plan(site,kit,index,budget);
+                var names=new List<string>();
+                int n=0;
+                foreach(string name in play.zones){
+                    n++;
+                    string code=site.letter+n;
+                    var q=arena.callouts.FirstOrDefault(p=>p.location!=null&&p.Name==name);
+                    names.Add(code+"  "+(play.spike?"Spike real*":name)+(q==null?" ?":""));
+                    if(q==null)continue;
+                    var pos=point(q);float radius=Math.Max(12,Math.Min(20,size*.033f));
+                    using(var pen=new Pen(c,2)){
+                        if(play.spike)pen.DashStyle=System.Drawing.Drawing2D.DashStyle.Dot;
+                        Fill(g,Ink,pos.X-radius,pos.Y-radius,radius*2,radius*2);
+                        if(Tactics.Wall(kit))g.DrawRectangle(pen,pos.X-radius,pos.Y-radius,radius*2,radius*2);
+                        else g.DrawEllipse(pen,pos.X-radius,pos.Y-radius,radius*2,radius*2);
                     }
-                    T(g,((char)('A'+s++)).ToString(),r.X+10,y,17,c);
-                    T(g,String.Join(" / ",names),r.X+34,y,Math.Min(16,r.Width/32f),White);y+=25;
+                    T(g,code,pos.X-10,pos.Y-9,14,c);
                 }
+                int x=r.X+10;
+                Fill(g,Color.FromArgb(27,45,60),x,y,r.Width-20,row-3);
+                Fill(g,c,x,y,3,row-3);
+                T(g,site.letter,x+9,y+3,17,c);
+                string usage=play.zones.Length+"/"+budget;
+                T(g,usage,r.Right-48,y+4,14,c);
+                string words=String.Join("   ·   ",names);
+                if(play.note!="")words+=(words==""?"":"   /   ")+play.note;
+                Line(g,words,x+32,y+2,r.Width-95,row-6,16,White);
+                y+=row;
             }
             g.Restore(clip);
         }
         protected override void OnPaint(PaintEventArgs e){
-            base.OnPaint(e);var g=e.Graphics;g.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            controls.Clear();base.OnPaint(e);var g=e.Graphics;g.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
             int w=ClientSize.Width,h=ClientSize.Height;
             Logo(g);T(g,"ROUNDVIEW",102,17,29,White);
             T(g,Application.ProductVersion+"    /    "+(catalog==null?"...":catalog.Agents.Count(a=>memory.Available(a.uuid))+" MEMORIZADOS"),104,50,12,Mint);
@@ -220,9 +266,26 @@ namespace RoundView {
                 foreach(var a in team){g.DrawImage(a.image,22,y,60,60);T(g,a.displayName+"   /   "+a.role.displayName,96,y+14,21,White);y+=70;}
             }else if(arena!=null){
                 T(g,arena.displayName+"   /   "+(player==null?"A identificar":player.displayName),15,85,25,White);
-                int cw=(w-27)/2,ch=(h-180)/2;
-                for(int i=0;i<4;i++)Board(g,i,new Rectangle(9+i%2*(cw+9),124+i/2*(ch+9),cw,ch));
-                T(g,"Zonas aproximadas   /   * Sem coordenada",15,h-48,12,Muted);
+                var kit=Tactics.Get(player==null?null:player.displayName);
+                int left=12;
+                if(kit!=null){
+                    Line(g,kit.skill+"   /   MÁX. "+kit.count,Math.Max(310,w-255),22,240,40,18,Mint);
+                    Button(g,left,123,65,"Todos",focus=="",()=>focus="");left+=70;
+                    foreach(var site in arena.plan){
+                        string key=site.letter;
+                        Button(g,left,123,33,key,focus==key,()=>focus=key);left+=38;
+                    }
+                    left+=12;
+                    T(g,"CARGAS",left,130,13,Muted);left+=65;
+                    Button(g,left,123,51,"Máx.",available<0,()=>available=-1);left+=56;
+                    for(int i=0;i<=kit.count;i++){
+                        int value=i;Button(g,left,123,30,i.ToString(),available==i,()=>available=value);left+=35;
+                    }
+                    if(w>left+235)T(g,"Cada site é uma alternativa",left+12,129,15,Mint);
+                }
+                int cw=(w-27)/2,ch=(h-222)/2;
+                for(int i=0;i<4;i++)Board(g,i,new Rectangle(9+i%2*(cw+9),164+i/2*(ch+9),cw,ch));
+                Line(g,"Alternativas por site · Cargas manuais · Zonas aproximadas · * Ajusta à Spike real · ? Sem coordenada",14,h-54,w-28,24,14,Muted);
             }else{
                 T(g,"AGENTES MEMORIZADOS",18,108,22,Coral);int x=18,y=156;
                 foreach(var a in catalog.Agents.Where(item=>memory.Available(item.uuid))){
@@ -234,7 +297,7 @@ namespace RoundView {
         [STAThread] static int Main(string[] args){
             try{
                 if(args.Contains("--test")){
-                    AgentMemory.Test(); Selection.Test();
+                    AgentMemory.Test(); Selection.Test(); Tactics.Test();
                     if(!MatchAgent.IsMatch("Current character: Default__Sarge_PC_C")||!MatchMap.IsMatch("Map Name: Ascent |"))throw new Exception("Leitura dos registos");
                     return 0;
                 }

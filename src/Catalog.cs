@@ -23,7 +23,7 @@ namespace RoundView {
         public class Call {public XY location;public string regionName,superRegionName;public string Name{get{return (superRegionName+" "+regionName).Trim();}}}
         public Call[] callouts;
         public Bitmap image;
-        public string[] plan;
+        public Tactics.Site[] plan;
     }
     internal sealed class Catalog {
         public Dictionary<string,Agent> ByCode=new Dictionary<string,Agent>(StringComparer.OrdinalIgnoreCase);
@@ -89,22 +89,7 @@ namespace RoundView {
             foreach(var pair in "Clay:Raze Pandemic:Viper Wraith:Omen Hunter:Sova Thorne:Sage Wushu:Jett Gumshoe:Cypher Sarge:Brimstone Vampire:Reyna Guide:Skye Stealth:Yoru Rift:Astra Grenadier:KAY/O Deadeye:Chamber Sprinter:Neon BountyHunter:Fade Mage:Harbor AggroBot:Gekko Cable:Deadlock Sequoia:Iso Smonk:Clove Nox:Vyse Cashew:Tejo Terra:Waylay".Split(' ')){
                 var parts=pair.Split(':');Agent a;if(ByCode.TryGetValue(parts[1],out a))ByCode[parts[0]]=a;
             }
-            foreach(var row in new[]{
-                "Haven|A Long,A Short;Mid Courtyard;C Long,C Garage|A Tower,A Link;A Link,C Link;C Link,C Garage",
-                "Ascent|A Main,A Tree;B Main,Mid Market|A Rafters,A Tree;Mid Market,Defender Side Spawn",
-                "Bind|A Short,A Bath;B Window,B Garden|A Tower,A Lamps;B Elbow,B Hall",
-                "Split|A Main,A Ramps;B Main,B Tower|A Tower,A Screens;B Tower,B Alley",
-                "Lotus|A Main,A Tree;B Main,A Link;C Main,C Mound|A Stairs,A Top;A Link,C Link,B Upper;C Waterfall,C Hall",
-                "Sunset|A Main,A Elbow;B Main,Mid Market|A Link,A Alley;B Boba,Mid Market",
-                "Pearl|A Main,A Art;B Main,B Link|A Flowers,A Secret;B Tower,B Hall",
-                "Breeze|A Cave,A Shop;B Main,B Tunnel|A Bridge,A Switch;B Tunnel,B Wall",
-                "Icebox|A Belt,A Nest;B Green,B Yellow|A Rafters,A Screen;B Snowman,B Orange",
-                "Fracture|A Main,A Drop;B Main,B Arcade|A Rope,A Tower;B Canteen,B Generator",
-                "Abyss|A Main,A Bridge;B Main,B Danger|A Tower,A Link;B Tower,B Link",
-                "Corrode|A Main,A Link;B Main,B Link|A Link,A Crane;B Tower,B Link",
-                "Summit|A Main,A Link;B Main,B Link|A Art,A Cave;B Tower,B Link"}){
-                var p=row.Split('|');Arena m;if(ByMap.TryGetValue(p[0],out m))m.plan=p.Skip(1).ToArray();
-            }
+            foreach(var m in Maps)m.plan=Tactics.For(m.displayName);
             if(Maps.Count==0||Agents.Count==0)throw new IOException("Catalogo incompleto");
         }
     }

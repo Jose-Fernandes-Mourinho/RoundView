@@ -12,6 +12,38 @@ Para instalar ou mudar de versão, fecha o jogo e o painel. Usa o ficheiro Round
 
 O instalador não executa nem apaga o gestor antigo. Os ficheiros anteriores, incluindo os registos, podem permanecer no disco. O instalador não desinstala programas de terceiros.
 
+## Smokes e cobertura
+
+Cada linha A, B ou C é uma jogada alternativa. Usa Todos para consultar o mapa completo ou escolhe um site para filtrar os quatro painéis. A1 e A2 são as duas prioridades para A. O contador indica quantas cargas a jogada usa face ao limite selecionado. Limpa e Vigia assinalam ângulos para a equipa, sem gastar uma smoke.
+
+O painel aplica o máximo da habilidade base do agente reconhecido. Os botões de cargas permitem indicar um valor inferior. A escolha manual mantém-se até mudares o agente, mapa ou limite. Não há leitura das cargas atuais, combustível, posição da Spike, alcance ou tempo de recarga. As quatro situações são alternativas, sem soma de cargas entre elas.
+
+| Agente | Habilidade | Máximo |
+| --- | --- | --- |
+| Clove | Ruse | 2 |
+| Omen | Dark Cover | 2 |
+| Brimstone | Sky Smoke | 3 |
+| Astra | Nebula | 2, requer estrelas |
+| Miks | Waveform | 2 |
+| Viper | Poison Cloud | 1 orbe reutilizável onde foi colocado |
+| Harbor | Cove | 1 |
+| Jett | Cloudburst | 2 |
+| Cypher | Cyber Cage | 2 jaulas |
+| Neon | Fast Lane | 1 corredor |
+| Phoenix | Blaze | 1 parede |
+
+As marcações usam o centro das zonas do mapa. Ajusta à boca da passagem para não dar espaço de saída. Os quadrados indicam a zona a cortar com parede. O círculo pontilhado assinala uma opção de cobertura da Spike durante o desarme. Confirma a posição real antes de usar. Uma linha pode voltar a ser relevante após a entrada, sobretudo para reativar um orbe já colocado.
+
+### Referências de jogo
+
+- [Tipos de cobertura e cargas](https://wiki.playvalorant.com/en-us/Smokes)
+- [Guias de ataque e defesa nos 13 mapas](https://turbosmurfs.gg/article/valorant-essential-tips-and-tricks-to-place-smokes)
+- [Função do controlador](https://mobalytics.gg/blog/valorant/controller-guide-tips-tricks-responsibilities/) e [jogo após plantar](https://bo3.gg/valorant/articles/how-to-play-post-plant-in-valorant-positioning-and-utility-after-the-spike)
+- [Viper](https://mobalytics.gg/valorant/agent/viper/guide/7), [Harbor](https://playvalorant.com/en-us/agents/harbor/) e [Cypher](https://playvalorant.com/en-gb/agents/cypher/)
+- [Zonas e coordenadas](https://valorant-api.com/v1/maps)
+
+As prioridades são sugestões adaptadas para o painel. A eficácia depende das posições, da composição e do plano da equipa.
+
 ## Desbloqueios
 
 Com o jogo em primeiro plano e fora da partida, o painel tenta ler a confirmação de desbloqueio e o nome do agente em zonas centrais do ecrã. Reconhece mensagens em português e inglês. A deteção depende da disposição do jogo, do idioma instalado para o OCR do Windows e do tempo visível. Não consulta o inventário da conta. Uma compra anterior ou uma notificação que desapareça depressa pode passar despercebida. Para corrigir, usa o botão direito no painel e seleciona o agente. As escolhas manuais bloqueadas prevalecem.
