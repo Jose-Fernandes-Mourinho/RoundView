@@ -217,6 +217,8 @@ namespace RoundView {
             internal static void Test(){
                 for(int q=0;q<4;q++){
                     var v=new View{x=-160,y=94,scale=1.72f,rotation=q};
+                    var corners=new[]{new PointF(0,0),new PointF(1000,0),new PointF(1000,1000),new PointF(0,1000)};
+                    for(int i=0;i<4;i++)if(Rotate(corners[i],q)!=corners[(i+q)%4])throw new Exception("Canto incorreto");
                     var p=new PointF(473,207);
                     if(Distance(v.Unproject(v.Project(p)),p)>.001)throw new Exception("Rotação");
                 }
