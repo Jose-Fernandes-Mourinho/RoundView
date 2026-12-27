@@ -46,13 +46,24 @@ O painel aplica o máximo da habilidade base do agente reconhecido. Os botões d
 
 As miras usam pontos próprios por mapa, site e fase na imagem sem rotação, em milésimos da largura e da altura. Os nomes do catálogo servem de legenda. A vista por fase põe o lado defensor em baixo na defesa e retake, e o atacante em baixo no ataque e pós-plant. Em Fracture a referência atacante é a entrada sul. O botão de vista fixa um lado nos quatro mapas. Girar 90° roda a imagem, as miras e as legendas em conjunto, mantendo o texto horizontal. Não há leitura da direção da câmara.
 
-Seleciona A, B ou C para ampliar. A cruz branca marca o centro sugerido. O disco usa o raio máximo aproximado da habilidade e a escala do minimapa. Os quadrados são referências de passagem para paredes e jaulas. O plano de retake tenta cortar a linha do atacante que ficou recuado. O pós-plant atrasa o reforço antes da entrada. Não tapes a linha da tua equipa para a Spike. Em situações dependentes da posição real do plant ou do orbe já colocado, aparece uma indicação sem mira fixa.
+Seleciona A, B ou C para ampliar. A cruz branca marca o centro sugerido. O disco usa o raio máximo aproximado da habilidade e a escala do minimapa. Os quadrados marcam referências de passagem para paredes. O disco de Cyber Cage mostra a base do cilindro. Para habilidades de lançamento, a mira marca o destino pretendido. A trajetória depende da tua posição. O plano de retake tenta cortar a linha do atacante que ficou recuado. O pós-plant atrasa o reforço antes da entrada. Não tapes a linha da tua equipa para a Spike. Em situações dependentes da posição real do plant ou do orbe já colocado, aparece uma indicação sem mira fixa.
 
 Para ajustar após um teste em personalizada, segura Shift e arrasta a cruz. Ctrl + clique na cruz repõe o ponto. Um sinal + identifica ajustes locais. As alterações ficam em Data/view-v1.txt, separadas por mapa, agente, site, fase e alvo. Não afetam a memória dos agentes.
 
-Os pontos são estimativas em planta. O desenho não mostra com precisão todas as alturas, portas, objetos e desníveis. Verifica a altura antes de confirmar Heaven ou Rafters. A imagem de Bind foi estimada a partir do [guia marcado](https://cdn.turbosmurfs.gg/wp/2026/08/bind-smokes-1024x640.png). As restantes referências foram traçadas nos minimapas da Valorant API. A cobertura não foi validada em partidas.
+Nas portas medidas, o traço marca a abertura. A mira avança para o lado da ameaça até o disco cobrir os dois extremos com uma pequena margem. Com Ruse, uma abertura estreita permite colocar o centro mais para dentro do corredor do que uma abertura larga. Um traço laranja indica que o diâmetro não chega para cobrir a abertura com essa margem. Vigia a folga. Ângulos sem porta medida têm uma referência fixa, sem traço. Ajustar uma mira manualmente também oculta o traço.
+
+Exemplos para Clove
+
+- Em Bind A, defende Short ou Bath quando houver pressão. Ao entrar, fecha Heaven e Lamps. No retake, isola o cruzamento de Short apenas se o atacante estiver recuado. Após plantar, corta o reforço de CT se vier para Lamps.
+- Em Ascent B, bloqueia Main na defesa. No ataque, fecha Market e CT antes do primeiro duelo. Se o adversário segurar de longe, corta a linha das escadas de Main no retake. Com a Spike plantada, atrasa a rotação na curva de CT.
+
+O cálculo usa os minimapas em planta. Não modela altura, chão inclinado, caixas, portas abertas ou fechadas e colisões da habilidade. Verifica a altura antes de confirmar Heaven ou Rafters. A posição e eficácia das smokes não foram verificadas em partidas.
 
 ### Referências de jogo
+
+- [Minimapa de Bind](https://valkd.com/en/maps/bind), [jogadas em Bind](https://road2radiant.pro/en/guides/maps/bind) e [entradas de Ascent](https://playerassist.com/valorant-best-smoke-spots-ascent/)
+- [Fracture](https://road2radiant.pro/en/guides/maps/fracture), [Breeze](https://road2radiant.pro/en/guides/maps/breeze), [Haven](https://road2radiant.pro/en/guides/maps/haven), [Lotus](https://road2radiant.pro/en/guides/maps/lotus), [Sunset](https://road2radiant.pro/en/guides/maps/sunset) e [Corrode](https://road2radiant.pro/en/guides/maps/corrode)
+- [Raio de Ruse](https://wiki.playvalorant.com/en-us/Ruse), [Dark Cover](https://wiki.playvalorant.com/en-us/Dark_Cover), [Sky Smoke](https://wiki.playvalorant.com/en-us/Sky_Smoke) e [Cyber Cage](https://wiki.playvalorant.com/en-us/Cyber_Cage)
 
 - [Abertura em Lotus](https://www.oneesports.gg/valorant/best-smokes-on-valorant-map-lotus/) e [timing da equipa](https://upforge.gg/blog/valorant-smoke-timing-team-action)
 
@@ -76,6 +87,15 @@ Com o jogo em primeiro plano e fora da partida, o painel tenta ler a confirmaç�
 - `Backups` contém cópias anteriores à migração e às instalações manuais. Estes dados ficam fora do repositório.
 - O programa consulta o registo local do jogo. Durante a procura da seleção e de desbloqueios, lê pequenas regiões do ecrã quando o jogo está em primeiro plano. Não guarda nem envia capturas. Consulta a [Valorant API](https://valorant-api.com/) para obter o catálogo e os minimapas.
 - O reconhecimento depende do idioma, resolução, disposição e versão do cliente. A memória é uma estimativa. As marcações representam zonas aproximadas. Os mapas novos podem ainda não ter guias.
+
+## Verificação dos minimapas
+
+O teste opcional em `tests/MapGeometry.cs` verifica os centros e as extremidades das aberturas nos 13 PNG originais, sem rotação. Aceita nomes como `Bind.png` ou o identificador sem hífen usado na pasta Cache. A verificação usa a cor e a transparência dos píxeis. Um mapa redesenhado requer revisão visual. Para executar numa consola de desenvolvimento com o compilador C# do .NET Framework, usa uma pasta de minimapas completa.
+
+```powershell
+csc.exe /nologo /codepage:65001 /r:System.Drawing.dll /out:MapGeometry.exe src\Tactics.cs tests\MapGeometry.cs
+.\MapGeometry.exe "$env:LOCALAPPDATA\RoundView\Cache"
+```
 
 ## Compilação e publicação
 

@@ -47,5 +47,5 @@ jobs:
           $tags=gh release list -R $repo --limit 100 --json tagName --jq '.[].tagName'
           if ($LASTEXITCODE) {throw 'Erro ao verificar versoes'}
           if (@($tags) -contains "manual-v$v") {exit 0}
-          gh release create "manual-v$v" dist/RoundView.zip dist/SHA256SUMS.txt dist/RoundView.exe -R $repo --target $env:GITHUB_SHA --title "RoundView $v" --notes "Windows 10/11 · Corrige a excecao ContextMenuStrip ao adicionar ou bloquear agentes e ao fechar o painel. Instalacao manual. Se houver um alerta de seguranca, mantenha o ficheiro em quarentena."
+          gh release create "manual-v$v" dist/RoundView.zip dist/SHA256SUMS.txt dist/RoundView.exe -R $repo --target $env:GITHUB_SHA --title "RoundView $v" --notes "Windows 10/11 · Revisao das smokes nos 13 minimapas. Posicionamento por raio da habilidade, indicadores de passagem e avisos de cobertura. Testes em planta, sem validacao em partida. Instalacao manual. Se houver um alerta de seguranca, mantenha o ficheiro em quarentena."
           if ($LASTEXITCODE) {throw 'Erro ao publicar'}
