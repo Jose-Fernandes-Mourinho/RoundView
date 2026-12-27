@@ -58,15 +58,65 @@ namespace RoundView {
             FormClosing+=(s,e)=>run=false;
             Shown+=(s,e)=>new Thread(Work){IsBackground=true}.Start();
         }
+        // WinForms still uses the dropdown handle after raising Closed.
+        readonly ContextMenuStrip agentMenu=new ContextMenuStrip();
+        protected override void Dispose(bool disposing){
+            if(disposing&&agentMenu!=null&&!agentMenu.IsDisposed)agentMenu.Dispose();
+            base.Dispose(disposing);
+        }
         void Manage(Point p){
-            var menu=new ContextMenuStrip();
-            if(catalog!=null)foreach(var a in catalog.Agents.OrderBy(x=>x.displayName)){
-                Agent item=a;
-                var entry=new ToolStripMenuItem(a.displayName+"  /  "+memory.Read(a.uuid)){Checked=memory.Available(a.uuid)};
-                entry.Click+=(s,e)=>{memory.Set(item.uuid,memory.Available(item.uuid)?"BLOCKED":"VISION",true);Invalidate();};
+            ShowAgents(this,agentMenu,p,catalog==null?Enumerable.Empty<Agent>():catalog.Agents,memory);
+        }
+        static void ShowAgents(Form owner,ContextMenuStrip menu,Point p,IEnumerable<Agent> agents,AgentMemory store){
+            if(owner.IsDisposed||owner.Disposing||menu.IsDisposed||menu.Visible)return;
+            var old=menu.Items.Cast<ToolStripItem>().ToArray();
+            menu.Items.Clear();
+            foreach(var entry in old)entry.Dispose();
+            foreach(var a in agents.OrderBy(x=>x.displayName)){
+                Guid id=a.uuid;
+                var entry=new ToolStripMenuItem(a.displayName+"  /  "+store.Read(id)){Checked=store.Available(id)};
+                entry.Click+=(s,e)=>{
+                    try{
+                        store.Set(id,entry.Checked?"BLOCKED":"VISION",true);
+                        owner.Invalidate();
+                    }catch(Exception ex) when(ex is IOException||ex is UnauthorizedAccessException){
+                        string message=ex.Message;
+                        owner.BeginInvoke(new Action(()=>MessageBox.Show(owner,"Não foi possível guardar o agente. "+message,"RoundView")));
+                    }
+                };
                 menu.Items.Add(entry);
             }
-            menu.Items.Add("Fechar",null,(s,e)=>Close());menu.Closed+=(s,e)=>menu.Dispose();menu.Show(this,p);
+            menu.Items.Add("Fechar",null,(s,e)=>owner.BeginInvoke(new Action(()=>{if(!owner.IsDisposed)owner.Close();})));
+            menu.Show(owner,p);
+        }
+        static void TestAgentMenu(){
+            string root=Directory.CreateDirectory(Path.Combine(Path.GetTempPath(),"rv-menu-"+Guid.NewGuid().ToString("N"))).FullName;
+            try{
+                string legacy=Path.Combine(root,"legacy.txt");
+                var db=new AgentMemory(root,legacy);
+                var a=new Agent{displayName="Clove",uuid=Guid.NewGuid()};
+                var b=new Agent{displayName="Omen",uuid=Guid.NewGuid()};
+                var pool=new[]{b,a};
+                using(var owner=new Form{ShowInTaskbar=false})
+                using(var menu=new ContextMenuStrip()){
+                    owner.Show();
+                    for(int i=0;i<6;i++){
+                        ShowAgents(owner,menu,new Point(5,5),pool,db);
+                        var entry=(ToolStripMenuItem)menu.Items[0];
+                        if(!menu.Visible||menu.Items.Count!=3||entry.Checked!=(i%2==1))throw new Exception("Estado do menu");
+                        entry.PerformClick();
+                        if(menu.Visible)menu.Close(ToolStripDropDownCloseReason.ItemClicked);
+                        Application.DoEvents();
+                        var saved=new AgentMemory(root,legacy);
+                        if(menu.IsDisposed||saved.Read(a.uuid)!=(i%2==0?"VISION":"BLOCKED")||saved.Read(b.uuid)!="UNKNOWN")
+                            throw new Exception("Memória do menu");
+                    }
+                    ShowAgents(owner,menu,new Point(5,5),pool,db);
+                    menu.Items[2].PerformClick();
+                    Application.DoEvents();
+                    if(!owner.IsDisposed)throw new Exception("Fecho do painel");
+                }
+            }finally{Directory.Delete(root,true);}
         }
         static bool Active(){
             var p=Process.GetProcessesByName("VALORANT-Win64-Shipping");
@@ -424,6 +474,7 @@ namespace RoundView {
                     if(!MatchAgent.IsMatch("Current character: Default__Sarge_PC_C")||!MatchMap.IsMatch("Map Name: Ascent |"))throw new Exception("Leitura dos registos");
                     return 0;
                 }
+                if(args.Contains("--menu-test")){Application.SetUnhandledExceptionMode(UnhandledExceptionMode.ThrowException);Application.EnableVisualStyles();TestAgentMenu();return 0;}
                 if(args.Contains("--setup-test")){Setup.Test();return 0;}
                 SetProcessDPIAware();Application.EnableVisualStyles();
                 if(!Setup.Installed)return Setup.Install();
@@ -432,7 +483,7 @@ namespace RoundView {
                     if(created)Application.Run(new Panel());
                 }
                 return 0;
-            }catch(Exception e){if(!args.Contains("--test")&&!args.Contains("--setup-test"))MessageBox.Show(e.Message,"RoundView");else Console.Error.WriteLine(e);return 1;}
+            }catch(Exception e){if(!args.Contains("--test")&&!args.Contains("--setup-test")&&!args.Contains("--menu-test"))MessageBox.Show(e.Message,"RoundView");else Console.Error.WriteLine(e);return 1;}
         }
     }
 }

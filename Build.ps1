@@ -12,7 +12,7 @@ if(!$meta){throw 'Windows SDK em falta'}
 $runtime="${env:ProgramFiles(x86)}\Reference Assemblies\Microsoft\Framework\.NETCore\v4.5\System.Runtime.WindowsRuntime.dll"
 if(!(Test-Path $runtime)){$runtime=(Get-ChildItem "$env:windir\Microsoft.NET\assembly\GAC_MSIL\System.Runtime.WindowsRuntime\*\System.Runtime.WindowsRuntime.dll" | Select-Object -First 1).FullName}
 New-Item -ItemType Directory -Force -Path bin,dist | Out-Null
-Set-Content bin\Version.cs ('[assembly:System.Reflection.AssemblyInformationalVersion("'+$v+'")]') -Encoding ASCII
+Set-Content bin\Version.cs ('[assembly:System.Reflection.AssemblyInformationalVersion("'+$v+'")][assembly:System.Reflection.AssemblyFileVersion("'+$v+'.0")][assembly:System.Reflection.AssemblyVersion("'+$v+'.0")]') -Encoding ASCII
 Add-Type -AssemblyName System.Drawing
 $bmp=[Drawing.Bitmap]::new(256,256)
 $g=[Drawing.Graphics]::FromImage($bmp)
@@ -40,6 +40,10 @@ foreach($file in 'dist\RoundView.exe'){
  if($result.ExitCode -ne 0){throw "Teste falhou $file"}
  Write-Host "Testes OK $file"
 }
+$menu=Start-Process -FilePath (Resolve-Path dist\RoundView.exe).Path -ArgumentList '--menu-test' -WindowStyle Hidden -PassThru
+if(!$menu.WaitForExit(30000)){throw 'Tempo esgotado no teste do menu'}
+if($menu.ExitCode -ne 0){throw 'Falhou o teste do menu de agentes'}
+Write-Host 'Menu OK - adicionar, bloquear, reabrir, persistir e fechar'
 Copy-Item VERSION dist\VERSION -Force
 $result=Start-Process -FilePath (Resolve-Path dist\RoundView.exe).Path -ArgumentList '--setup-test' -WindowStyle Hidden -Wait -PassThru
 if($result.ExitCode -ne 0){throw 'Teste de instalacao falhou'}
